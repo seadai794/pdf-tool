@@ -1179,19 +1179,20 @@
         </div>
         <div class="field">
           <label>图片 A 大小：<span id="combineScaleAVal">100</span>%</label>
-          <input type="range" id="combineScaleA" min="10" max="200" value="100" />
+          <input type="range" id="combineScaleA" min="10" max="400" value="100" />
         </div>
         <div class="field">
           <label>图片 B 大小：<span id="combineScaleBVal">100</span>%</label>
-          <input type="range" id="combineScaleB" min="10" max="200" value="100" />
+          <input type="range" id="combineScaleB" min="10" max="400" value="100" />
         </div>
         <div class="btn-row">
-          <button class="btn gray" id="combineReset" type="button">↺ 重置缩放与位置</button>
+          <button class="btn amber" id="combineAutoFitBtn" type="button" style="flex:1">🪄 自动适配大小</button>
+          <button class="btn gray" id="combineReset" type="button" style="flex:1">↺ 重置缩放与位置</button>
         </div>
       </div>
       <div class="card hidden" id="combinePreviewCard">
         <h2><span class="step-label">第 3 步</span><span class="step-title">预览与导出</span></h2>
-        <p class="hint">💡 可直接用手指 / 鼠标在预览图上<b>拖动任意一张图片</b>调整位置；缩放在第 2 步调节。</p>
+        <p class="hint">💡 可直接用手指 / 鼠标在预览图上<b>拖动任意一张图片</b>微调位置；大小已按「互不遮挡、各自最大」自动适配，也可在第 2 步手动微调。</p>
         <div class="preview-wrap" style="text-align:center">
           <canvas id="combineCanvas" style="max-width:100%; touch-action:none; cursor:grab; border:1px solid #e2e8f0; background:#fff;"></canvas>
         </div>
@@ -5240,6 +5241,41 @@
       return [combine.a, combine.b].filter(Boolean);
     }
 
+    // 自动适配：两张图各自独立最大化（互不遮挡），不是同比例
+    // 思路：上下排列时先各自撑满页宽，若总高超出页面则按同一折损系数收缩；
+    //      左右排列同理先各自撑满页高。两张图都达到"不遮挡条件下"的最大。
+    function combineAutoFit() {
+      if (!combine.a || !combine.b) return;
+      if (combine.pageKey === 'fit') return;
+      let pw, ph;
+      if (combine.pageKey === 'a4') { pw = 794; ph = 1123; }
+      else if (combine.pageKey === 'a4l') { pw = 1123; ph = 794; }
+      else { pw = combineMm2px(combine.customW); ph = combineMm2px(combine.customH); }
+      const gap = Math.max(0, combine.gap | 0);
+      const wA = combine.a.img.naturalWidth, hA = combine.a.img.naturalHeight;
+      const wB = combine.b.img.naturalWidth, hB = combine.b.img.naturalHeight;
+      let kA, kB;
+      if (combine.dir === 'vertical') {
+        const kAw = pw / wA, kBw = pw / wB; // 各自撑满页宽的比例
+        const t = (hA * kAw + gap + hB * kBw) > ph
+          ? (ph - gap) / (hA * kAw + hB * kBw) : 1;
+        kA = kAw * t; kB = kBw * t;
+      } else {
+        const kAh = ph / hA, kBh = ph / hB; // 各自撑满页高的比例
+        const t = (wA * kAh + gap + wB * kBh) > pw
+          ? (pw - gap) / (wA * kAh + wB * kBh) : 1;
+        kA = kAh * t; kB = kBh * t;
+      }
+      const MARGIN = 0.985; // 留一点页边距
+      combine.a.scale = Math.max(1, Math.round(kA * 100 * MARGIN));
+      combine.b.scale = Math.max(1, Math.round(kB * 100 * MARGIN));
+      combine.a.x = combine.a.y = combine.b.x = combine.b.y = 0; // 复位居中，保证不重叠
+      $('#combineScaleA').value = Math.min(combine.a.scale, 400);
+      $('#combineScaleAVal').textContent = combine.a.scale;
+      $('#combineScaleB').value = Math.min(combine.b.scale, 400);
+      $('#combineScaleBVal').textContent = combine.b.scale;
+    }
+
     function drawCombine() {
       const srcs = combineSources();
       if (srcs.length === 0) return;
@@ -5296,7 +5332,10 @@
       combine[slot] = { img: img, file: file, dataUrl: dataUrl, scale: 100, x: 0, y: 0 };
       $('#combineOptCard').classList.remove('hidden');
       $('#combinePreviewCard').classList.remove('hidden');
-      if (combine.a && combine.b) $('#combineSwapRow').classList.remove('hidden');
+      if (combine.a && combine.b) {
+        $('#combineSwapRow').classList.remove('hidden');
+        combineAutoFit();
+      }
       drawCombine();
       say('#combineStatus', '已载入图片 ' + (slot === 'a' ? 'A' : 'B') + '：' + file.name, false, true);
     }
@@ -5319,19 +5358,22 @@
       const ta = combine.a, tb = combine.b;
       combine.a = { img: tb.img, file: tb.file, dataUrl: tb.dataUrl, scale: ta.scale, x: ta.x, y: ta.y };
       combine.b = { img: ta.img, file: ta.file, dataUrl: ta.dataUrl, scale: tb.scale, x: tb.x, y: tb.y };
+      $('#combineScaleA').value = combine.a.scale; $('#combineScaleAVal').textContent = combine.a.scale;
+      $('#combineScaleB').value = combine.b.scale; $('#combineScaleBVal').textContent = combine.b.scale;
       drawCombine();
       say('#combineStatus', '已交换 A / B', false, true);
     });
 
-    bind('#combineDir', 'change', () => { combine.dir = $('#combineDir').value; drawCombine(); });
-    bind('#combineGap', 'change', () => { combine.gap = parseInt($('#combineGap').value, 10) || 0; drawCombine(); });
+    bind('#combineDir', 'change', () => { combine.dir = $('#combineDir').value; combineAutoFit(); drawCombine(); });
+    bind('#combineGap', 'change', () => { combine.gap = parseInt($('#combineGap').value, 10) || 0; combineAutoFit(); drawCombine(); });
     bind('#combinePage', 'change', () => {
       combine.pageKey = $('#combinePage').value;
       $('#combineCustomWrap').classList.toggle('hidden', combine.pageKey !== 'custom');
+      combineAutoFit();
       drawCombine();
     });
-    bind('#combineCustomW', 'change', () => { combine.customW = parseInt($('#combineCustomW').value, 10) || 210; drawCombine(); });
-    bind('#combineCustomH', 'change', () => { combine.customH = parseInt($('#combineCustomH').value, 10) || 297; drawCombine(); });
+    bind('#combineCustomW', 'change', () => { combine.customW = parseInt($('#combineCustomW').value, 10) || 210; combineAutoFit(); drawCombine(); });
+    bind('#combineCustomH', 'change', () => { combine.customH = parseInt($('#combineCustomH').value, 10) || 297; combineAutoFit(); drawCombine(); });
     bind('#combineScaleA', 'input', () => {
       if (combine.a) combine.a.scale = parseInt($('#combineScaleA').value, 10);
       $('#combineScaleAVal').textContent = $('#combineScaleA').value;
@@ -5342,6 +5384,12 @@
       $('#combineScaleBVal').textContent = $('#combineScaleB').value;
       drawCombine();
     });
+    bind('#combineAutoFitBtn', 'click', () => {
+      combineAutoFit();
+      drawCombine();
+      say('#combineStatus', '✅ 已自动适配：两张图已缩放到页面内最大、互不遮挡', false, true);
+    });
+
     bind('#combineReset', 'click', () => {
       [combine.a, combine.b].forEach(s => { if (s) { s.scale = 100; s.x = 0; s.y = 0; } });
       $('#combineScaleA').value = 100; $('#combineScaleAVal').textContent = '100';
@@ -5439,9 +5487,19 @@
         } else { pwPt = cv.width * K; phPt = cv.height * K; }
         const page = doc.addPage([pwPt, phPt]);
         for (const s of srcs) {
-          const bytes = new Uint8Array(await s.file.arrayBuffer());
-          const isPng = (s.dataUrl || '').indexOf('image/png') === 0;
-          const embedded = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+          // 不依赖原始文件字节与 MIME 字符串判断格式（WebP/BMP/GIF/改名文件都会导致 embedPng/embedJpg 报错）；
+          // 统一绘制到离屏画布、铺白底后导出 JPEG，再嵌入 PDF，兼容所有浏览器可解码的图片格式。
+          const iw = s.img.naturalWidth || s.img.width || 1;
+          const ih = s.img.naturalHeight || s.img.height || 1;
+          const ocv = document.createElement('canvas');
+          ocv.width = iw; ocv.height = ih;
+          const octx = ocv.getContext('2d');
+          octx.fillStyle = '#ffffff';
+          octx.fillRect(0, 0, iw, ih);
+          octx.drawImage(s.img, 0, 0, iw, ih);
+          const blob = await new Promise((res, rej) => ocv.toBlob(b => b ? res(b) : rej(new Error('图片编码失败')), 'image/jpeg', 0.92));
+          const jpgBytes = new Uint8Array(await blob.arrayBuffer());
+          const embedded = await doc.embedJpg(jpgBytes);
           page.drawImage(embedded, {
             x: s._dx * K,
             y: phPt - (s._dy + s._h) * K,
