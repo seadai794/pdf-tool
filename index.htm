@@ -792,7 +792,7 @@
         <span class="feature-icon">✂️</span>
         <span class="feature-text">
           <span class="feature-name">PDF 裁剪</span>
-          <span class="feature-desc">去白边 · 统一 A4</span>
+          <span class="feature-desc">自动去白边 · 统一 A4</span>
         </span>
       </button>
       <button class="feature-card" data-tab="scan" type="button">
@@ -944,6 +944,14 @@
       <div class="card">
         <h2><span class="step-label">第 1 步</span><span class="step-title">选择 PDF</span></h2>
         <input type="file" id="cropFile" accept=".pdf,application/pdf" />
+        <div class="field" style="margin-top:12px;margin-bottom:0">
+          <label>载入时自动去白边（可选）</label>
+          <select id="cropAutoTrim">
+            <option value="1" selected>开启 · 自动识别每页白边</option>
+            <option value="0">关闭 · 从整页开始手动裁剪</option>
+          </select>
+        </div>
+        <p class="hint">开启后载入 PDF 会自动识别内容边界并去掉白边；仍可在第 2 步逐页拖动微调，或点「本页自动去白边」重新识别。</p>
       </div>
       <div class="card hidden" id="cropCard">
         <h2><span class="step-label">第 2 步</span><span class="step-title">调整裁剪框</span></h2>
@@ -956,6 +964,12 @@
           <canvas id="cropCanvas"></canvas>
           <canvas class="overlay" id="cropOverlay"></canvas>
         </div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn ghost" id="cropAutoBtn" type="button">✨ 本页自动去白边</button>
+          <button class="btn ghost" id="cropAutoAllBtn" type="button">✨ 全部页自动去白边</button>
+          <button class="btn gray" id="cropResetBtn" type="button">重置本页</button>
+        </div>
+        <div class="status" id="cropTrimStatus"></div>
       </div>
       <div class="card hidden" id="cropOptCard">
         <h2><span class="step-label">第 3 步</span><span class="step-title">输出设置</span></h2>
@@ -2654,6 +2668,48 @@
 
     bind('#cropUnifySize', 'change', function () { markCropDirty(); });
 
+    /* 通用白边检测：低分辨率取样，返回归一化裁剪框（0~1） */
+    async function detectWhiteBox(jsDoc, pageNum, sampleW) {
+      const page = await jsDoc.getPage(pageNum);
+      const vp0 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (sampleW || 200) / vp0.width });
+      const w = Math.max(1, Math.round(vp.width));
+      const h = Math.max(1, Math.round(vp.height));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const colCount = new Int32Array(w);
+      const rowCount = new Int32Array(h);
+      for (let y = 0; y < h; y++) {
+        const off = y * w * 4;
+        for (let x = 0; x < w; x++) {
+          const i = off + x * 4;
+          if (data[i + 3] > 20 && (data[i] < 242 || data[i + 1] < 242 || data[i + 2] < 242)) {
+            colCount[x]++; rowCount[y]++;
+          }
+        }
+      }
+      c.width = 0; c.height = 0;
+
+      let minX = -1, maxX = -1, minY = -1, maxY = -1;
+      for (let x = 0; x < w; x++) if (colCount[x] >= 2) { if (minX < 0) minX = x; maxX = x; }
+      for (let y = 0; y < h; y++) if (rowCount[y] >= 2) { if (minY < 0) minY = y; maxY = y; }
+      if (minX < 0 || minY < 0 || maxX < minX || maxY < minY) return { x: 0, y: 0, w: 1, h: 1 };
+
+      const padX = 2 / w, padY = 2 / h;
+      const x1 = Math.max(0, minX / w - padX);
+      const y1 = Math.max(0, minY / h - padY);
+      const x2 = Math.min(1, (maxX + 1) / w + padX);
+      const y2 = Math.min(1, (maxY + 1) / h + padY);
+      if (x2 - x1 > 0.985 && y2 - y1 > 0.985) return { x: 0, y: 0, w: 1, h: 1 };
+      return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    }
+
     bind('#cropFile', 'change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       say('#cropStatus', '');
@@ -2669,8 +2725,22 @@
         for (let p = 1; p <= crop.doc.numPages; p++) crop.crops[p] = { x: 0, y: 0, w: 1, h: 1 };
         $('#cropCard').classList.remove('hidden');
         $('#cropOptCard').classList.remove('hidden');
+        say('#cropTrimStatus', '');
+        const autoTrim = $('#cropAutoTrim').value === '1';
+        if (autoTrim) {
+          const n = crop.doc.numPages;
+          for (let p = 1; p <= n; p++) {
+            say('#cropTrimStatus', '正在自动去白边 ' + p + '/' + n + ' 页…');
+            try { crop.crops[p] = await detectWhiteBox(crop.doc, p, 200); }
+            catch (_) { crop.crops[p] = { x: 0, y: 0, w: 1, h: 1 }; }
+            if (p % 3 === 0) await new Promise(r => setTimeout(r, 0));
+          }
+          say('#cropTrimStatus', '✅ 已自动去白边（共 ' + n + ' 页），可逐页拖动微调', false, true);
+        }
         await cropRender();
-        say('#cropStatus', '已载入 ' + crop.doc.numPages + ' 页，拖动裁剪框后点击「开始裁剪」');
+        say('#cropStatus', autoTrim
+          ? '已载入 ' + crop.doc.numPages + ' 页，白边已自动去除，微调后点击「开始裁剪」'
+          : '已载入 ' + crop.doc.numPages + ' 页，拖动裁剪框后点击「开始裁剪」');
       } catch (err) {
         say('#cropStatus', '载入失败：' + (err && err.message ? err.message : err), true);
       }
@@ -2847,6 +2917,54 @@
     bind('#cropNext', 'click', async () => {
       if (!crop.doc || crop.pageNum >= crop.doc.numPages) return;
       crop.pageNum++; await cropRender();
+    });
+
+    /* 本页自动去白边 */
+    bind('#cropAutoBtn', 'click', async () => {
+      if (!crop.doc) { say('#cropTrimStatus', '请先选择 PDF 文件', true); return; }
+      const p = crop.pageNum;
+      try {
+        say('#cropTrimStatus', '正在检测第 ' + p + ' 页白边…');
+        crop.crops[p] = await detectWhiteBox(crop.doc, p, 200);
+        drawCropBox();
+        markCropDirty();
+        const c = crop.crops[p];
+        const trimmed = !(c.x < 0.004 && c.y < 0.004 && c.w > 0.996 && c.h > 0.996);
+        say('#cropTrimStatus', trimmed
+          ? '✅ 第 ' + p + ' 页已自动去白边，可继续拖动微调'
+          : '第 ' + p + ' 页未检测到明显白边，已保持整页', false, trimmed);
+      } catch (err) {
+        say('#cropTrimStatus', '自动去白边失败：' + (err && err.message ? err.message : err), true);
+      }
+    });
+
+    /* 全部页自动去白边 */
+    bind('#cropAutoAllBtn', 'click', async () => {
+      if (!crop.doc) { say('#cropTrimStatus', '请先选择 PDF 文件', true); return; }
+      const n = crop.doc.numPages;
+      const btn = $('#cropAutoAllBtn');
+      btn.disabled = true;
+      try {
+        for (let p = 1; p <= n; p++) {
+          say('#cropTrimStatus', '正在自动去白边 ' + p + '/' + n + ' 页…');
+          try { crop.crops[p] = await detectWhiteBox(crop.doc, p, 200); }
+          catch (_) { crop.crops[p] = { x: 0, y: 0, w: 1, h: 1 }; }
+          if (p % 3 === 0) await new Promise(r => setTimeout(r, 0));
+        }
+        drawCropBox();
+        markCropDirty();
+        say('#cropTrimStatus', '✅ 已对全部 ' + n + ' 页自动去白边，可逐页微调', false, true);
+      } catch (err) {
+        say('#cropTrimStatus', '自动去白边失败：' + (err && err.message ? err.message : err), true);
+      } finally { btn.disabled = false; }
+    });
+
+    bind('#cropResetBtn', 'click', () => {
+      if (!crop.doc) { say('#cropTrimStatus', '请先选择 PDF 文件', true); return; }
+      crop.crops[crop.pageNum] = { x: 0, y: 0, w: 1, h: 1 };
+      drawCropBox();
+      markCropDirty();
+      say('#cropTrimStatus', '已重置第 ' + crop.pageNum + ' 页为整页');
     });
 
     bind('#cropBtn', 'click', async () => {
@@ -6280,47 +6398,10 @@
       }
     }
 
-    /* 自动检测白边（按 180px 宽低分辨率取样） */
+    /* 自动检测白边：复用通用检测函数（180px 宽低分辨率取样） */
     async function pmDetect(idx) {
       try {
-        const page = await pm.doc.getPage(idx + 1);
-        const vp0 = page.getViewport({ scale: 1 });
-        const vp = page.getViewport({ scale: 180 / vp0.width });
-        const w = Math.max(1, Math.round(vp.width));
-        const h = Math.max(1, Math.round(vp.height));
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, w, h);
-        await page.render({ canvasContext: ctx, viewport: vp }).promise;
-
-        const data = ctx.getImageData(0, 0, w, h).data;
-        const colCount = new Int32Array(w);
-        const rowCount = new Int32Array(h);
-        for (let y = 0; y < h; y++) {
-          const off = y * w * 4;
-          for (let x = 0; x < w; x++) {
-            const i = off + x * 4;
-            if (data[i + 3] > 20 && (data[i] < 242 || data[i + 1] < 242 || data[i + 2] < 242)) {
-              colCount[x]++; rowCount[y]++;
-            }
-          }
-        }
-        c.width = 0; c.height = 0;
-
-        let minX = -1, maxX = -1, minY = -1, maxY = -1;
-        for (let x = 0; x < w; x++) if (colCount[x] >= 2) { if (minX < 0) minX = x; maxX = x; }
-        for (let y = 0; y < h; y++) if (rowCount[y] >= 2) { if (minY < 0) minY = y; maxY = y; }
-        if (minX < 0 || minY < 0 || maxX < minX || maxY < minY) return { x: 0, y: 0, w: 1, h: 1 };
-
-        const padX = 2 / w, padY = 2 / h;
-        const x1 = Math.max(0, minX / w - padX);
-        const y1 = Math.max(0, minY / h - padY);
-        const x2 = Math.min(1, (maxX + 1) / w + padX);
-        const y2 = Math.min(1, (maxY + 1) / h + padY);
-        if (x2 - x1 > 0.985 && y2 - y1 > 0.985) return { x: 0, y: 0, w: 1, h: 1 };
-        return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+        return await detectWhiteBox(pm.doc, idx + 1, 180);
       } catch (e) {
         return { x: 0, y: 0, w: 1, h: 1 };
       }
