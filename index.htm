@@ -651,6 +651,67 @@
   #idphotoAiPreviewCanvas { display: block; margin: 0 auto; border-radius: 6px; }
   #idphotoAiStage { margin-top: 10px; }
 
+  /* ===== 相邻两页合一 ===== */
+  .pm-tally { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 12px; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0;
+    border-radius: 8px; padding: 6px 8px; margin-bottom: 10px; }
+  .pm-tally b { color: #2563eb; }
+  .pm-tally .spacer { flex: 1; min-width: 4px; }
+
+  .pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .pm-card { background: #fff; border: 2px solid #e2e8f0; border-radius: 9px; overflow: hidden;
+    position: relative; cursor: pointer; transition: border-color .15s, box-shadow .15s;
+    touch-action: manipulation; }
+  .pm-card:active { transform: scale(.985); }
+  .pm-card.sel { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  .pm-card.bad { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.12); }
+  .pm-card .cut-tag { position: absolute; top: 5px; right: 5px; background: #f59e0b; color: #fff;
+    font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 5px; display: none; z-index: 2; }
+  .pm-card.cropped .cut-tag { display: block; }
+  .pm-thumb { height: 118px; background: #fff; display: flex; align-items: center;
+    justify-content: center; padding: 4px; overflow: hidden; }
+  .pm-thumb canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+  .pm-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 5px 6px; background: #f8fafc; border-top: 1px solid #f1f5f9; }
+  .pm-num { font-size: 12px; font-weight: 700; color: #64748b; min-width: 16px; }
+  .pm-card.sel .pm-num { color: #2563eb; }
+  .pm-tools { display: flex; align-items: center; gap: 4px; }
+  .pm-cut { width: 24px; height: 24px; border: none; border-radius: 6px; background: #e2e8f0;
+    color: #334155; font-size: 12px; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; padding: 0; -webkit-appearance: none; appearance: none; }
+  .pm-cut:active { background: #2563eb; color: #fff; }
+  .pm-chk { width: 20px; height: 20px; margin: 0; accent-color: #2563eb; cursor: pointer;
+    -webkit-appearance: auto; appearance: auto; min-height: 0; }
+
+  .pm-crop-overlay { position: fixed; inset: 0; z-index: 9000; background: #0b0e13;
+    display: flex; flex-direction: column; }
+  .pm-crop-overlay[hidden] { display: none; }
+  .pm-crop-head { display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+    padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top));
+    background: #0f172a; border-bottom: 1px solid #1e293b; }
+  .pm-crop-title { flex: 1; text-align: center; font-size: 13px; font-weight: 700; color: #fff; }
+  .pm-crop-head .btn.gray { background: #334155; color: #fff; border-color: #475569; box-shadow: none; }
+  .pm-crop-stage { flex: 1; position: relative; display: flex; align-items: center;
+    justify-content: center; padding: 16px; overflow: hidden; background: #0b0e13; min-height: 200px; }
+  .pm-crop-wrap { position: relative; display: inline-block; max-width: 100%;
+    line-height: 0; touch-action: none; }
+  .pm-crop-wrap img { display: block; max-width: 100%; max-height: 58vh; width: auto;
+    height: auto; background: #fff; border-radius: 2px; }
+  .pm-crop-box { position: absolute; border: 2px solid #4f8cff;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.62); cursor: move; touch-action: none; }
+  .pm-handle { position: absolute; width: 26px; height: 26px; border-radius: 50%;
+    background: #4f8cff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5);
+    touch-action: none; }
+  .pm-handle.nw { left: -13px; top: -13px; cursor: nwse-resize; }
+  .pm-handle.ne { right: -13px; top: -13px; cursor: nesw-resize; }
+  .pm-handle.sw { left: -13px; bottom: -13px; cursor: nesw-resize; }
+  .pm-handle.se { right: -13px; bottom: -13px; cursor: nwse-resize; }
+  .pm-crop-foot { display: flex; gap: 8px; flex: 0 0 auto; flex-wrap: wrap;
+    padding: 10px 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    background: #0f172a; border-top: 1px solid #1e293b; }
+  .pm-crop-foot .btn { flex: 1; min-width: 96px; }
+  .pm-crop-foot .btn.gray { background: #334155; color: #fff; border-color: #475569; box-shadow: none; }
+
   @media (max-width: 640px) {
     .app-header { padding: 18px 16px 16px; }
     .app-header h1 { font-size: 20px; }
@@ -815,6 +876,13 @@
         <span class="feature-text">
           <span class="feature-name">PDF 拆分</span>
           <span class="feature-desc">按页数拆分</span>
+        </span>
+      </button>
+      <button class="feature-card" data-tab="pairmerge" type="button">
+        <span class="feature-icon">🧷</span>
+        <span class="feature-text">
+          <span class="feature-name">相邻两页合一</span>
+          <span class="feature-desc">两页并一页 · 统一 A4</span>
         </span>
       </button>
     </div>
@@ -1297,6 +1365,65 @@
         <div id="extractResultBody"></div>
       </div>
     </section>
+
+    <section class="panel" id="panel-pairmerge" data-theme="organize">
+      <div class="card">
+        <h2><span class="step-label">第 1 步</span><span class="step-title">选择 PDF</span></h2>
+        <input type="file" id="pmFile" accept=".pdf,application/pdf" />
+        <p class="hint" id="pmFileInfo" hidden></p>
+        <p class="hint">把「相邻两页」合并成一页（如第 3、4 页 → 一页），适合双面扫描件、分栏排版的资料。全部在本地处理，不上传。</p>
+      </div>
+
+      <div class="card hidden" id="pmOptCard">
+        <h2><span class="step-label">第 2 步</span><span class="step-title">合并设置</span></h2>
+        <div class="field">
+          <label>合并方向</label>
+          <select id="pmLayout">
+            <option value="h">左右并排</option>
+            <option value="v">上下排列</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>输出清晰度</label>
+          <select id="pmQuality">
+            <option value="96">省空间（96 dpi）</option>
+            <option value="150" selected>标准（150 dpi）</option>
+            <option value="200">高清（200 dpi）</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>自动去白边</label>
+          <select id="pmAutoTrim">
+            <option value="1" selected>开启（推荐）</option>
+            <option value="0">关闭</option>
+          </select>
+        </div>
+        <p class="hint">输出尺寸固定 <b>统一 A4 纵向</b>：未勾选的页面原样保留，全部等比缩放到 A4 纵向，方向与其他页一致。</p>
+      </div>
+
+      <div class="card hidden" id="pmPagesCard">
+        <h2><span class="step-label">第 3 步</span><span class="step-title">勾选要合并的相邻两页</span></h2>
+        <div class="pm-tally">
+          <span>已选 <b id="pmSelCount">0</b> / <b id="pmTotalCount">0</b> 页</span>
+          <span class="spacer"></span>
+          <button class="btn gray small" id="pmPairAll" type="button">整本配对</button>
+          <button class="btn gray small" id="pmClearSel" type="button">清空</button>
+          <button class="btn gray small" id="pmLastPage" type="button">末页</button>
+        </div>
+        <div class="pm-grid" id="pmGrid"></div>
+        <div class="status" id="pmStatus"></div>
+        <div class="btn-row" style="margin-top:10px">
+          <input type="number" id="pmJump" min="1" placeholder="页码" style="width:86px;min-height:40px;padding:8px;font-size:14px" />
+          <button class="btn gray" id="pmJumpBtn" type="button">跳转</button>
+          <button class="btn green" id="pmGen" type="button" style="flex:1" disabled>生成合并 PDF</button>
+        </div>
+      </div>
+
+      <div class="card result-card hidden" id="pmResultCard">
+        <h2><span class="step-label step-ok">✓ 完成</span><span class="step-title">生成完成</span></h2>
+        <div id="pmResultBody"></div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -1425,6 +1552,30 @@
       <button class="btn" id="dataSelectAll" type="button">📋 复制全部</button>
       <button class="btn ghost" id="dataClose" type="button">关闭</button>
     </div>
+  </div>
+</div>
+
+<div id="pmCropOverlay" class="pm-crop-overlay" hidden>
+  <div class="pm-crop-head">
+    <button class="btn gray small" id="pmCropClose" type="button">← 返回</button>
+    <div class="pm-crop-title">第 <span id="pmCropNum">1</span> 页 · 裁剪</div>
+    <button class="btn gray small" id="pmCropReset" type="button">重置</button>
+  </div>
+  <div class="pm-crop-stage">
+    <div class="pm-crop-wrap" id="pmCropWrap">
+      <img id="pmCropImg" alt="页面预览" />
+      <div class="pm-crop-box" id="pmCropBox">
+        <span class="pm-handle nw"></span>
+        <span class="pm-handle ne"></span>
+        <span class="pm-handle sw"></span>
+        <span class="pm-handle se"></span>
+      </div>
+    </div>
+  </div>
+  <div class="pm-crop-foot">
+    <button class="btn gray" id="pmCropAuto" type="button">自动去白边</button>
+    <button class="btn gray" id="pmCropApplyAll" type="button">应用到所有页</button>
+    <button class="btn green" id="pmCropDone" type="button">完成</button>
   </div>
 </div>
 
@@ -1728,13 +1879,13 @@
       split: '试卷拆分', crop: 'PDF 裁剪', arrange: '页面调整', scan: '扫描文档',
       idcard: '身份证复印件', idphoto: '证件照制作',
       combine: '图片合成', img2pdf: '图片转 PDF', pdf2img: 'PDF 转图片', word2pdf: 'Word 转 PDF',
-      merge: 'PDF 合并', extract: 'PDF 拆分'
+      merge: 'PDF 合并', extract: 'PDF 拆分', pairmerge: '相邻两页合一'
     };
     const toolIcons = {
       split: '📝', crop: '✂️', arrange: '📄', scan: '📷',
       idcard: '🪪', idphoto: '👤',
       combine: '🧩', img2pdf: '🖼️', pdf2img: '📷', word2pdf: '📘',
-      merge: '🔗', extract: '📑'
+      merge: '🔗', extract: '📑', pairmerge: '🧷'
     };
 
     function showTool(tabName, scrollToWorkspace) {
@@ -6054,6 +6205,662 @@
       $('#extractResultCard').classList.remove('hidden');
     }
 
+    /* ===== 模块 12：相邻两页合一（两页并一页 · 统一 A4 纵向） ===== */
+    const PM_A4_W = 595.28;
+    const PM_A4_H = 841.89;
+
+    const pm = {
+      file: null, buf: null, doc: null, srcDoc: null, pageCount: 0,
+      crops: [], autoCrops: [], manual: [], selected: [], cards: [],
+      io: null, cropIdx: 0, busy: false,
+      resultBytes: null, resultName: '', resultUrl: null
+    };
+
+    const pmTick = () => new Promise(r => setTimeout(r, 0));
+
+    /* 点击选择时先清空，保证同一文件也能再次选择；选中后保留文件名显示 */
+    bind('#pmFile', 'click', (e) => { e.target.value = ''; });
+
+    bind('#pmFile', 'change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) await pmLoad(f);
+    });
+
+    async function pmLoad(file) {
+      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+        say('#pmStatus', '请选择 PDF 文件', true); return;
+      }
+      pm.busy = false;
+      pm.pageCount = 0;
+      const fileInfo = $('#pmFileInfo');
+      if (fileInfo) { fileInfo.hidden = true; fileInfo.innerHTML = ''; }
+      $('#pmPagesCard').classList.add('hidden');
+      $('#pmOptCard').classList.add('hidden');
+      $('#pmResultCard').classList.add('hidden');
+      pmRevokeResult();
+      if (pm.io) { pm.io.disconnect(); pm.io = null; }
+      $('#pmGrid').innerHTML = '';
+      pm.cards = [];
+      say('#pmStatus', '正在解析 PDF…');
+      try {
+        const buf = await readBuffer(file);
+        pm.file = file;
+        pm.buf = buf;
+        pm.doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+        pm.srcDoc = await PDFDocument.load(buf.slice(0), { ignoreEncryption: true });
+        pm.pageCount = pm.doc.numPages;
+        pm.crops = []; pm.autoCrops = []; pm.manual = []; pm.selected = [];
+        for (let i = 0; i < pm.pageCount; i++) {
+          pm.crops.push({ x: 0, y: 0, w: 1, h: 1 });
+          pm.autoCrops.push({ x: 0, y: 0, w: 1, h: 1 });
+          pm.manual.push(false);
+          pm.selected.push(false);
+        }
+        if ($('#pmAutoTrim').value === '1') {
+          for (let i = 0; i < pm.pageCount; i++) {
+            say('#pmStatus', '正在分析页边距 ' + (i + 1) + '/' + pm.pageCount + '…');
+            const box = await pmDetect(i);
+            pm.autoCrops[i] = box;
+            pm.crops[i] = box;
+            if (i % 4 === 0) await pmTick();
+          }
+        }
+        $('#pmTotalCount').textContent = pm.pageCount;
+        if (fileInfo) {
+          fileInfo.hidden = false;
+          fileInfo.innerHTML = '已选择：<b>' + escapeHtml(file.name) + '</b> · ' + pm.pageCount + ' 页 · ' + fmtSize(file.size);
+        }
+        pmBuildGrid();
+        $('#pmOptCard').classList.remove('hidden');
+        $('#pmPagesCard').classList.remove('hidden');
+        pmUpdateStats();
+        $('#pmPagesCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        say('#pmStatus', '载入失败：' + (err && err.message ? err.message : err), true);
+      }
+    }
+
+    /* 自动检测白边（按 180px 宽低分辨率取样） */
+    async function pmDetect(idx) {
+      try {
+        const page = await pm.doc.getPage(idx + 1);
+        const vp0 = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: 180 / vp0.width });
+        const w = Math.max(1, Math.round(vp.width));
+        const h = Math.max(1, Math.round(vp.height));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const colCount = new Int32Array(w);
+        const rowCount = new Int32Array(h);
+        for (let y = 0; y < h; y++) {
+          const off = y * w * 4;
+          for (let x = 0; x < w; x++) {
+            const i = off + x * 4;
+            if (data[i + 3] > 20 && (data[i] < 242 || data[i + 1] < 242 || data[i + 2] < 242)) {
+              colCount[x]++; rowCount[y]++;
+            }
+          }
+        }
+        c.width = 0; c.height = 0;
+
+        let minX = -1, maxX = -1, minY = -1, maxY = -1;
+        for (let x = 0; x < w; x++) if (colCount[x] >= 2) { if (minX < 0) minX = x; maxX = x; }
+        for (let y = 0; y < h; y++) if (rowCount[y] >= 2) { if (minY < 0) minY = y; maxY = y; }
+        if (minX < 0 || minY < 0 || maxX < minX || maxY < minY) return { x: 0, y: 0, w: 1, h: 1 };
+
+        const padX = 2 / w, padY = 2 / h;
+        const x1 = Math.max(0, minX / w - padX);
+        const y1 = Math.max(0, minY / h - padY);
+        const x2 = Math.min(1, (maxX + 1) / w + padX);
+        const y2 = Math.min(1, (maxY + 1) / h + padY);
+        if (x2 - x1 > 0.985 && y2 - y1 > 0.985) return { x: 0, y: 0, w: 1, h: 1 };
+        return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+      } catch (e) {
+        return { x: 0, y: 0, w: 1, h: 1 };
+      }
+    }
+
+    function pmIsCropped(i) {
+      const cr = pm.crops[i];
+      return !!cr && (cr.x > 0.003 || cr.y > 0.003 || cr.w < 0.996 || cr.h < 0.996);
+    }
+
+    function pmBuildGrid() {
+      const grid = $('#pmGrid');
+      grid.innerHTML = '';
+      pm.cards = [];
+      if (pm.io) pm.io.disconnect();
+      pm.io = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (!en.isIntersecting) return;
+          pm.io.unobserve(en.target);
+          pmThumb(parseInt(en.target.dataset.idx, 10));
+        });
+      }, { rootMargin: '500px 0px' });
+
+      for (let i = 0; i < pm.pageCount; i++) {
+        const card = document.createElement('div');
+        card.className = 'pm-card';
+        card.dataset.idx = i;
+        card.innerHTML =
+          '<div class="pm-thumb"><canvas></canvas></div>' +
+          '<div class="cut-tag">裁</div>' +
+          '<div class="pm-foot">' +
+            '<span class="pm-num">' + (i + 1) + '</span>' +
+            '<div class="pm-tools">' +
+              '<button class="pm-cut" type="button" title="裁剪此页">✂</button>' +
+              '<input class="pm-chk" type="checkbox" />' +
+            '</div>' +
+          '</div>';
+
+        const cb = card.querySelector('.pm-chk');
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.pm-cut') || e.target.closest('.pm-chk')) return;
+          pm.selected[i] = !pm.selected[i];
+          pmRefreshCard(i); pmUpdateStats();
+        });
+        cb.addEventListener('change', () => {
+          pm.selected[i] = cb.checked;
+          pmRefreshCard(i); pmUpdateStats();
+        });
+        card.querySelector('.pm-cut').addEventListener('click', (e) => {
+          e.stopPropagation();
+          pmOpenCrop(i);
+        });
+
+        grid.appendChild(card);
+        pm.cards.push(card);
+        pm.io.observe(card);
+        pmRefreshCard(i);
+      }
+    }
+
+    function pmRefreshCard(i) {
+      const card = pm.cards[i];
+      if (!card) return;
+      card.classList.toggle('sel', !!pm.selected[i]);
+      card.classList.remove('bad');
+      const cb = card.querySelector('.pm-chk');
+      if (cb) cb.checked = !!pm.selected[i];
+      card.classList.toggle('cropped', pmIsCropped(i));
+    }
+
+    async function pmThumb(idx) {
+      const card = pm.cards[idx];
+      if (!card || !pm.doc) return;
+      const canvas = card.querySelector('canvas');
+      if (!canvas) return;
+      try {
+        const page = await pm.doc.getPage(idx + 1);
+        const vp0 = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: 240 / vp0.width });
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(vp.width));
+        c.height = Math.max(1, Math.round(vp.height));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        const cr = pm.crops[idx] || { x: 0, y: 0, w: 1, h: 1 };
+        const sx = Math.round(c.width * cr.x);
+        const sy = Math.round(c.height * cr.y);
+        const sw = Math.max(1, Math.round(c.width * cr.w));
+        const sh = Math.max(1, Math.round(c.height * cr.h));
+        canvas.width = sw; canvas.height = sh;
+        const tctx = canvas.getContext('2d');
+        tctx.fillStyle = '#ffffff';
+        tctx.fillRect(0, 0, sw, sh);
+        tctx.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
+        c.width = 0; c.height = 0;
+      } catch (e) { console.warn('[pm] 缩略图渲染失败', idx, e); }
+    }
+
+    function pmComputePairs() {
+      const sel = [];
+      pm.selected.forEach((s, i) => { if (s) sel.push(i); });
+      sel.sort((a, b) => a - b);
+      const pairs = [];
+      let ok = true, i = 0;
+      while (i < sel.length) {
+        if (i + 1 < sel.length && sel[i + 1] === sel[i] + 1) {
+          pairs.push([sel[i], sel[i + 1]]); i += 2;
+        } else { ok = false; i++; }
+      }
+      return { pairs, ok, count: sel.length, sel };
+    }
+
+    function pmUpdateStats() {
+      const r = pmComputePairs();
+      $('#pmSelCount').textContent = r.count;
+      const outPages = pm.pageCount - r.pairs.length;
+      const hint = $('#pmStatus');
+      if (!hint) return;
+      hint.classList.remove('err', 'ok', 'warn');
+      let canGo = false;
+      if (pm.pageCount < 2) {
+        hint.textContent = '当前 PDF 只有 1 页，无法合并。';
+      } else if (r.count === 0) {
+        hint.textContent = '点击页面卡片勾选要合并的两页，两页必须相邻（如 3&4、7&8）。未勾选的页面原样保留。';
+      } else if (r.count % 2 === 1) {
+        hint.textContent = '已勾选奇数页，请再选一页或取消一页，确保两两相邻。';
+        hint.classList.add('err');
+      } else if (!r.ok) {
+        hint.textContent = '勾选的页必须两两相邻（如 3&4、7&8），当前选择不连续，请调整。';
+        hint.classList.add('err');
+      } else {
+        hint.textContent = '将合并第 ' + r.pairs.map(p => (p[0] + 1) + '&' + (p[1] + 1)).join('、') +
+          ' 页 → 输出 ' + outPages + ' 页（统一 A4 纵向）。';
+        hint.classList.add('ok');
+        canGo = true;
+      }
+      $('#pmGen').disabled = !canGo || pm.busy;
+
+      pm.cards.forEach(c => c.classList.remove('bad'));
+      if (r.count > 0 && !r.ok) {
+        const good = new Set();
+        r.pairs.forEach(p => { good.add(p[0]); good.add(p[1]); });
+        r.sel.forEach(i => { if (!good.has(i) && pm.cards[i]) pm.cards[i].classList.add('bad'); });
+      }
+    }
+
+    bind('#pmPairAll', 'click', () => {
+      if (!pm.pageCount) return;
+      const n = Math.floor(pm.pageCount / 2) * 2;
+      for (let i = 0; i < pm.pageCount; i++) pm.selected[i] = (i < n);
+      pm.cards.forEach((_, i) => pmRefreshCard(i));
+      pmUpdateStats();
+    });
+
+    bind('#pmClearSel', 'click', () => {
+      pm.selected = pm.selected.map(() => false);
+      pm.cards.forEach((_, i) => pmRefreshCard(i));
+      pmUpdateStats();
+    });
+
+    function pmScrollToPage(idx) {
+      const card = pm.cards[idx];
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    bind('#pmLastPage', 'click', () => {
+      if (!pm.pageCount) return;
+      pmScrollToPage(pm.pageCount - 1);
+    });
+
+    bind('#pmJumpBtn', 'click', () => {
+      const v = parseInt($('#pmJump').value, 10);
+      if (!v || v < 1 || v > pm.pageCount) {
+        say('#pmStatus', '请输入 1 ~ ' + pm.pageCount + ' 之间的页码', true); return;
+      }
+      pmScrollToPage(v - 1);
+      pmUpdateStats();
+    });
+
+    /* ---- 单页裁剪弹层 ---- */
+    function pmSetBox(b) {
+      const el = $('#pmCropBox');
+      if (!el || !b) return;
+      el.style.left = (b.x * 100) + '%';
+      el.style.top = (b.y * 100) + '%';
+      el.style.width = (b.w * 100) + '%';
+      el.style.height = (b.h * 100) + '%';
+    }
+
+    async function pmOpenCrop(idx) {
+      if (!pm.doc) return;
+      pm.cropIdx = idx;
+      $('#pmCropNum').textContent = idx + 1;
+      pmSetBox(pm.crops[idx]);
+      $('#pmCropOverlay').hidden = false;
+      try {
+        const page = await pm.doc.getPage(idx + 1);
+        const vp0 = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: 1000 / vp0.width });
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(vp.width));
+        c.height = Math.max(1, Math.round(vp.height));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        $('#pmCropImg').src = c.toDataURL('image/jpeg', 0.88);
+        c.width = 0; c.height = 0;
+      } catch (e) {
+        say('#pmStatus', '预览渲染失败：' + (e && e.message ? e.message : e), true);
+      }
+    }
+
+    let pmDrag = null;
+    (function pmBindCropDrag() {
+      const wrap = $('#pmCropWrap');
+      if (!wrap) return;
+      wrap.addEventListener('pointerdown', (e) => {
+        const rect = wrap.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const b = pm.crops[pm.cropIdx] || { x: 0, y: 0, w: 1, h: 1 };
+        const bx = b.x * rect.width, by = b.y * rect.height;
+        const bw = b.w * rect.width, bh = b.h * rect.height;
+        const R = 30;
+        let mode = null;
+        if (Math.hypot(x - bx, y - by) <= R) mode = 'nw';
+        else if (Math.hypot(x - (bx + bw), y - by) <= R) mode = 'ne';
+        else if (Math.hypot(x - bx, y - (by + bh)) <= R) mode = 'sw';
+        else if (Math.hypot(x - (bx + bw), y - (by + bh)) <= R) mode = 'se';
+        else if (x > bx && x < bx + bw && y > by && y < by + bh) mode = 'move';
+        if (!mode) return;
+        e.preventDefault();
+        pmDrag = { mode, rect, sx: x, sy: y, box: Object.assign({}, b) };
+        try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      wrap.addEventListener('pointermove', (e) => {
+        if (!pmDrag) return;
+        e.preventDefault();
+        const mode = pmDrag.mode;
+        const rect = pmDrag.rect;
+        const box = pmDrag.box;
+        const dx = (e.clientX - rect.left - pmDrag.sx) / rect.width;
+        const dy = (e.clientY - rect.top - pmDrag.sy) / rect.height;
+        const MIN = 0.06;
+        let b;
+        if (mode === 'move') {
+          b = {
+            x: clamp(box.x + dx, 0, 1 - box.w),
+            y: clamp(box.y + dy, 0, 1 - box.h),
+            w: box.w, h: box.h
+          };
+        } else {
+          let x1 = box.x, y1 = box.y, x2 = box.x + box.w, y2 = box.y + box.h;
+          if (mode.indexOf('w') >= 0) x1 = clamp(box.x + dx, 0, x2 - MIN);
+          if (mode.indexOf('e') >= 0) x2 = clamp(box.x + box.w + dx, x1 + MIN, 1);
+          if (mode.indexOf('n') >= 0) y1 = clamp(box.y + dy, 0, y2 - MIN);
+          if (mode.indexOf('s') >= 0) y2 = clamp(box.y + box.h + dy, y1 + MIN, 1);
+          b = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+        }
+        pm.crops[pm.cropIdx] = b;
+        pm.manual[pm.cropIdx] = true;
+        pmSetBox(b);
+      });
+
+      const endDrag = (e) => {
+        if (!pmDrag) return;
+        pmDrag = null;
+        try { wrap.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      wrap.addEventListener('pointerup', endDrag);
+      wrap.addEventListener('pointercancel', endDrag);
+    })();
+
+    bind('#pmCropReset', 'click', () => {
+      pm.crops[pm.cropIdx] = { x: 0, y: 0, w: 1, h: 1 };
+      pm.manual[pm.cropIdx] = true;
+      pmSetBox(pm.crops[pm.cropIdx]);
+    });
+
+    bind('#pmCropAuto', 'click', async () => {
+      const box = await pmDetect(pm.cropIdx);
+      pm.autoCrops[pm.cropIdx] = box;
+      pm.crops[pm.cropIdx] = box;
+      pm.manual[pm.cropIdx] = false;
+      pmSetBox(box);
+    });
+
+    bind('#pmCropApplyAll', 'click', async () => {
+      const b = Object.assign({}, pm.crops[pm.cropIdx]);
+      for (let i = 0; i < pm.pageCount; i++) {
+        pm.crops[i] = Object.assign({}, b);
+        pm.manual[i] = true;
+      }
+      for (let i = 0; i < pm.pageCount; i++) {
+        pmRefreshCard(i);
+        await pmThumb(i);
+        if (i % 3 === 0) await pmTick();
+      }
+      say('#pmStatus', '已把当前裁剪范围应用到全部 ' + pm.pageCount + ' 页', false, true);
+    });
+
+    function pmCloseCrop() {
+      $('#pmCropOverlay').hidden = true;
+      pmRefreshCard(pm.cropIdx);
+      pmThumb(pm.cropIdx);
+      pmUpdateStats();
+    }
+    bind('#pmCropClose', 'click', pmCloseCrop);
+    bind('#pmCropDone', 'click', pmCloseCrop);
+
+    bind('#pmAutoTrim', 'change', async () => {
+      if (!pm.pageCount) return;
+      const on = $('#pmAutoTrim').value === '1';
+      for (let i = 0; i < pm.pageCount; i++) {
+        if (pm.manual[i]) continue;
+        pm.crops[i] = on ? Object.assign({}, pm.autoCrops[i]) : { x: 0, y: 0, w: 1, h: 1 };
+      }
+      say('#pmStatus', on ? '已开启自动去白边' : '已关闭自动去白边');
+      for (let i = 0; i < pm.pageCount; i++) {
+        pmRefreshCard(i);
+        await pmThumb(i);
+        if (i % 3 === 0) await pmTick();
+      }
+    });
+
+    /* ---- 渲染与合成 ---- */
+    async function pmRenderCropped(idx, dpi) {
+      const page = await pm.doc.getPage(idx + 1);
+      const vp = page.getViewport({ scale: dpi / 72 });
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(vp.width));
+      c.height = Math.max(1, Math.round(vp.height));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+      const cr = pm.crops[idx] || { x: 0, y: 0, w: 1, h: 1 };
+      const sx = Math.round(c.width * cr.x);
+      const sy = Math.round(c.height * cr.y);
+      const sw = Math.max(1, Math.round(c.width * cr.w));
+      const sh = Math.max(1, Math.round(c.height * cr.h));
+      const out = document.createElement('canvas');
+      out.width = sw; out.height = sh;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, sw, sh);
+      octx.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
+      c.width = 0; c.height = 0;
+      return out;
+    }
+
+    function pmMergeCanvas(ca, cb, dir) {
+      const out = document.createElement('canvas');
+      const ctx = out.getContext('2d');
+      if (dir === 'v') {
+        const W = Math.max(ca.width, cb.width);
+        const ha = Math.max(1, Math.round(ca.height * W / ca.width));
+        const hb = Math.max(1, Math.round(cb.height * W / cb.width));
+        out.width = W; out.height = ha + hb;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(ca, 0, 0, W, ha);
+        ctx.drawImage(cb, 0, ha, W, hb);
+      } else {
+        const H = Math.max(ca.height, cb.height);
+        const wa = Math.max(1, Math.round(ca.width * H / ca.height));
+        const wb = Math.max(1, Math.round(cb.width * H / cb.height));
+        out.width = wa + wb; out.height = H;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(ca, 0, 0, wa, H);
+        ctx.drawImage(cb, wa, 0, wb, H);
+      }
+      return out;
+    }
+
+    function pmDrawFit(ctx, img, cx, cy, cw, ch) {
+      const r = Math.min(cw / img.width, ch / img.height);
+      const w = img.width * r, h = img.height * r;
+      ctx.drawImage(img, cx + (cw - w) / 2, cy + (ch - h) / 2, w, h);
+    }
+
+    async function pmAddVectorA4(outDoc, idx, W, H, dpi) {
+      try {
+        const embedded = await outDoc.embedPdf(pm.srcDoc, [idx]);
+        const emb = Array.isArray(embedded) ? embedded[0] : embedded;
+        const sp = pm.srcDoc.getPage(idx);
+        const size = sp.getSize();
+        const scale = Math.min(W / size.width, H / size.height);
+        const dw = size.width * scale, dh = size.height * scale;
+        const pg = outDoc.addPage([W, H]);
+        pg.drawPage(emb, { x: (W - dw) / 2, y: (H - dh) / 2, xScale: scale, yScale: scale });
+      } catch (err) {
+        console.warn('[pm] 矢量嵌入失败，改用位图', idx, err);
+        const c = await pmRenderCropped(idx, dpi);
+        const outW = Math.max(1, Math.round(W * dpi / 72));
+        const outH = Math.max(1, Math.round(H * dpi / 72));
+        const cv = document.createElement('canvas');
+        cv.width = outW; cv.height = outH;
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, outW, outH);
+        pmDrawFit(ctx, c, 0, 0, outW, outH);
+        c.width = c.height = 0;
+        const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+        cv.width = cv.height = 0;
+        const img = await outDoc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+        const pg = outDoc.addPage([W, H]);
+        pg.drawImage(img, { x: 0, y: 0, width: W, height: H });
+      }
+    }
+
+    bind('#pmGen', 'click', async () => {
+      if (pm.busy) return;
+      const r = pmComputePairs();
+      if (!r.ok || r.pairs.length === 0) { say('#pmStatus', '请勾选相邻的两页再生成', true); return; }
+      const dpi = parseInt($('#pmQuality').value, 10) || 150;
+      const dir = $('#pmLayout').value === 'v' ? 'v' : 'h';
+      const btn = $('#pmGen');
+      pm.busy = true;
+      btn.disabled = true;
+
+      const pairStart = new Map();
+      const pairSkip = new Set();
+      r.pairs.forEach((p, k) => { pairStart.set(p[0], k); pairSkip.add(p[1]); });
+      const totalOut = pm.pageCount - r.pairs.length;
+      let done = 0;
+
+      try {
+        const out = await PDFDocument.create();
+        const W = PM_A4_W, H = PM_A4_H;
+
+        for (let i = 0; i < pm.pageCount; i++) {
+          if (pairSkip.has(i)) continue;
+
+          if (pairStart.has(i)) {
+            const ab = r.pairs[pairStart.get(i)];
+            const a = ab[0], b = ab[1];
+            btn.textContent = '合并第 ' + (a + 1) + '、' + (b + 1) + ' 页…';
+            await pmTick();
+
+            const ca = await pmRenderCropped(a, dpi);
+            const cb = await pmRenderCropped(b, dpi);
+            const merged = pmMergeCanvas(ca, cb, dir);
+            ca.width = ca.height = 0;
+            cb.width = cb.height = 0;
+
+            const outW = Math.max(1, Math.round(W * dpi / 72));
+            const outH = Math.max(1, Math.round(H * dpi / 72));
+            const cv = document.createElement('canvas');
+            cv.width = outW; cv.height = outH;
+            const ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, outW, outH);
+            pmDrawFit(ctx, merged, 0, 0, outW, outH);
+            merged.width = merged.height = 0;
+
+            const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.92));
+            cv.width = cv.height = 0;
+            const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+            const pg = out.addPage([W, H]);
+            pg.drawImage(img, { x: 0, y: 0, width: W, height: H });
+
+          } else if (!pmIsCropped(i)) {
+            btn.textContent = '标准化第 ' + (i + 1) + ' 页为 A4…';
+            await pmTick();
+            await pmAddVectorA4(out, i, W, H, dpi);
+
+          } else {
+            btn.textContent = '适配第 ' + (i + 1) + ' 页为 A4…';
+            await pmTick();
+            const c = await pmRenderCropped(i, dpi);
+            const outW = Math.max(1, Math.round(W * dpi / 72));
+            const outH = Math.max(1, Math.round(H * dpi / 72));
+            const cv = document.createElement('canvas');
+            cv.width = outW; cv.height = outH;
+            const ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, outW, outH);
+            pmDrawFit(ctx, c, 0, 0, outW, outH);
+            c.width = c.height = 0;
+
+            const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.92));
+            cv.width = cv.height = 0;
+            const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+            const pg = out.addPage([W, H]);
+            pg.drawImage(img, { x: 0, y: 0, width: W, height: H });
+          }
+
+          done++;
+          btn.textContent = '处理中 ' + done + '/' + totalOut;
+          await pmTick();
+        }
+
+        btn.textContent = '正在保存…';
+        const bytes = await out.save();
+        const filename = stripExt(pm.file.name) + '_相邻两页合一_A4.pdf';
+        pmShowResult(bytes, filename, out.getPageCount());
+        say('#pmStatus', '✅ 已生成 ' + out.getPageCount() + ' 页（统一 A4 纵向）', false, true);
+        $('#pmResultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        say('#pmStatus', '生成失败：' + (err && err.message ? err.message : err), true);
+      } finally {
+        pm.busy = false;
+        btn.textContent = '生成合并 PDF';
+        const now = pmComputePairs();
+        btn.disabled = !now.ok || now.pairs.length === 0;
+      }
+    });
+
+    function pmRevokeResult() {
+      if (pm.resultUrl) { try { URL.revokeObjectURL(pm.resultUrl); } catch (_) {} pm.resultUrl = null; }
+      pm.resultBytes = null;
+    }
+
+    function pmShowResult(bytes, filename, outPages) {
+      pmRevokeResult();
+      pm.resultBytes = bytes;
+      pm.resultName = filename;
+      pm.resultUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      $('#pmResultBody').innerHTML =
+        '<div class="zip-result">'
+        +   '<div class="big-icon">📑</div>'
+        +   '<div class="zip-title">共 ' + outPages + ' 页（统一 A4 纵向）</div>'
+        +   '<div class="zip-sub">' + escapeHtml(filename) + ' · ' + fmtSize(bytes.length) + '</div>'
+        +   '<button class="btn big green" id="pmSaveBtn" type="button">💾 保存 PDF</button>'
+        + '</div>';
+      bind('#pmSaveBtn', 'click', () => {
+        sharedSave.saveAsPdf(pm.resultBytes, pm.resultName, (t, e, o) => say('#pmStatus', t, e, o));
+      });
+      $('#pmResultCard').classList.remove('hidden');
+    }
+
     makeStageScrollable($('#splitStage'));
     makeStageScrollable($('#cropStage'));
     makeStageScrollable($('#idphotoCropStage'));
@@ -6092,6 +6899,7 @@
       revokeScanResult();
       revokeImg2PdfResult();
       revokeMergeResult();
+      pmRevokeResult();
       if (scan.stream) {
         try { scan.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
       }
