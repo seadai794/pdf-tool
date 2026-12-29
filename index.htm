@@ -193,6 +193,12 @@
   .stage canvas.overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
   .stage.dragging { touch-action: none; }
 
+  /* 裁剪页：手指上下滑动＝滚动页面（原生 pan-y）；横向拖动＝移动裁剪框，拖角/边＝缩放 */
+  #cropStage { touch-action: pan-y; }
+  #cropStage canvas { touch-action: pan-y; }
+  #cropStage.dragging { touch-action: pan-y; }
+  #cropStage.dragging canvas { touch-action: pan-y; }
+
   .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
 
   .result-card { border: 1px solid #bbf7d0;
@@ -969,6 +975,7 @@
           <button class="btn ghost" id="cropAutoAllBtn" type="button">✨ 全部页自动去白边</button>
           <button class="btn gray" id="cropResetBtn" type="button">重置本页</button>
         </div>
+        <p class="hint">📱 手机上直接上下滑动即可滚动页面；按住裁剪框<b>横向</b>拖动＝移动裁剪框，拖动四角或四边＝缩放。</p>
         <div class="status" id="cropTrimStatus"></div>
       </div>
       <div class="card hidden" id="cropOptCard">
@@ -2862,7 +2869,8 @@
         if (!mode) return;
         const c = getCrop(crop.pageNum);
         crop.dragMode = mode;
-        crop.dragStart = { px: p.x, py: p.y, W: p.w, H: p.h, x: c.x, y: c.y, w: c.w, h: c.h };
+        crop.dragStart = { px: p.x, py: p.y, cx: e.clientX, cy: e.clientY, W: p.w, H: p.h, x: c.x, y: c.y, w: c.w, h: c.h, ptr: e.pointerType };
+        crop.moveAxis = null;
         stage.classList.add('dragging');
         try { stage.setPointerCapture(e.pointerId); } catch (_) {}
         e.preventDefault();
@@ -2871,6 +2879,19 @@
         if (!crop.dragMode || !crop.dragStart) return;
         const p = getPos(e);
         const s = crop.dragStart;
+        /* 手机：框内横向拖动＝移动裁剪框；框内上下滑动＝还原裁剪框并放行页面滚动 */
+        if (crop.dragMode === 'move' && s.ptr === 'touch') {
+          const mdx = e.clientX - s.cx, mdy = e.clientY - s.cy;
+          if (!crop.moveAxis && Math.hypot(mdx, mdy) > 8) {
+            crop.moveAxis = Math.abs(mdx) > Math.abs(mdy) ? 'move' : 'scroll';
+          }
+          if (crop.moveAxis === 'scroll') {
+            const cc = getCrop(crop.pageNum);
+            cc.x = s.x; cc.y = s.y; cc.w = s.w; cc.h = s.h;
+            drawCropBox();
+            return;
+          }
+        }
         const dx = (p.x - s.px) / s.W;
         const dy = (p.y - s.py) / s.H;
         const mode = crop.dragMode;
@@ -2897,9 +2918,13 @@
       }, { passive: false });
       function endDrag(e) {
         if (!crop.dragMode) return;
-        crop.dragMode = null; crop.dragStart = null;
+        const s = crop.dragStart;
+        const c = getCrop(crop.pageNum);
+        const changed = !s || Math.abs(c.x - s.x) > 1e-6 || Math.abs(c.y - s.y) > 1e-6 ||
+          Math.abs(c.w - s.w) > 1e-6 || Math.abs(c.h - s.h) > 1e-6;
+        crop.dragMode = null; crop.dragStart = null; crop.moveAxis = null;
         stage.classList.remove('dragging');
-        markCropDirty();
+        if (changed) markCropDirty();
         if (e && e.pointerId !== undefined) {
           try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
         }
@@ -2908,6 +2933,19 @@
       stage.addEventListener('pointercancel', endDrag);
       stage.addEventListener('lostpointercapture', endDrag);
       stage.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      /* 移动端滚动兼容：
+         ① 不拖任何东西（包括按在裁剪框里）→ 完全不拦截，交给浏览器原生上下滚动；
+         ② 拖四角/四边缩放 → 锁定滚动；
+         ③ 拖裁剪框内部 → 只有判定为横向拖动才锁定，纵向滑动放行滚动。 */
+      const lockTouchScroll = () => {
+        if (!crop.dragMode) return false;
+        if (crop.dragMode !== 'move') return true;
+        return crop.moveAxis === 'move';
+      };
+      stage.addEventListener('touchmove', (e) => {
+        if (lockTouchScroll()) e.preventDefault();
+      }, { passive: false });
     })();
 
     bind('#cropPrev', 'click', async () => {
@@ -6943,7 +6981,7 @@
     }
 
     makeStageScrollable($('#splitStage'));
-    makeStageScrollable($('#cropStage'));
+    /* 裁剪页改用原生 touch-action: pan-y 滚动，避免与脚本滚动叠加导致双倍滑动 */
     makeStageScrollable($('#idphotoCropStage'));
 
     let rt = null;
