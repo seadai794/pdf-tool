@@ -1856,7 +1856,7 @@
         el.className = 'envBanner show err';
         el.innerHTML = '⚠️ <b>当前以本地文件方式打开（file://），Chrome 会屏蔽普通下载。</b><br>'
           + '请用下面任一方式保存文件：<br>'
-          + '<b>① 打印 / 存为 PDF</b><br>'
+          + '<b>① 另存为 PDF 文件</b>（推荐，直接保存干净 PDF）<br>'
           + '<b>② 复制数据</b><br>'
           + '<b>③ 本地服务器</b>——执行 <code>python -m http.server 8000</code>，访问 <code>http://localhost:8000</code>。';
         el.classList.add('show'); return;
@@ -2111,11 +2111,16 @@
       },
       async printAsPdf(previewDoc, filename, sayFn) {
         sayFn('正在准备打印，请稍候…');
-        const images = [];
+        const pages = [];
         const total = previewDoc.numPages;
+        let landscapeCount = 0;
+        const MAX_EDGE = 1280;
         for (let i = 1; i <= total; i++) {
           const page = await previewDoc.getPage(i);
-          const vp = page.getViewport({ scale: 1.8 });
+          const baseVp = page.getViewport({ scale: 1 });
+          const fitScale = MAX_EDGE / Math.max(baseVp.width, baseVp.height);
+          const scale = Math.min(1.6, fitScale);
+          const vp = page.getViewport({ scale });
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(vp.width);
           canvas.height = Math.round(vp.height);
@@ -2123,36 +2128,57 @@
           ctx.fillStyle = '#fff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           await page.render({ canvasContext: ctx, viewport: vp }).promise;
-          images.push(canvas.toDataURL('image/jpeg', 0.9));
+          let out = canvas;
+          const big = Math.max(canvas.width, canvas.height);
+          if (big > MAX_EDGE) {
+            const k = MAX_EDGE / big;
+            const c2 = document.createElement('canvas');
+            c2.width = Math.round(canvas.width * k);
+            c2.height = Math.round(canvas.height * k);
+            const c2x = c2.getContext('2d');
+            c2x.fillStyle = '#fff';
+            c2x.fillRect(0, 0, c2.width, c2.height);
+            c2x.drawImage(canvas, 0, 0, c2.width, c2.height);
+            out = c2;
+          }
+          pages.push({ src: out.toDataURL('image/jpeg', 0.82), w: out.width, h: out.height });
+          if (vp.width > vp.height) landscapeCount++;
           if (i % 3 === 0) await new Promise(r => setTimeout(r, 0));
         }
+        const landscape = landscapeCount > total / 2;
         const w = window.open('', '_blank');
         if (!w) { sayFn('弹窗被拦截，请允许本站弹出窗口后重试。', true); return; }
         const title = escapeHtml(filename.replace(/\.pdf$/i, ''));
+        const pageSize = landscape ? 'A4 landscape' : 'A4 portrait';
+        /* 保守显示框：即便打印对话框保留默认 10mm 边距，图片也不会超出可打印区域 */
+        const imgBox = landscape ? 'max-width:270mm;max-height:180mm' : 'max-width:180mm;max-height:270mm';
+        /* 图片内联进初始 HTML 一次性写出，避免 close 后再追加导致打印渲染器一直等图片就绪 */
+        const sheetsHtml = pages.map(p =>
+          '<div class="sheet"><img src="' + p.src + '" width="' + p.w + '" height="' + p.h + '" alt=""></div>'
+        ).join('');
         w.document.open();
         w.document.write(
           '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title>'
-          + '<style>@page{size:auto;margin:8mm}html,body{margin:0;padding:0;background:#fff;font-family:sans-serif}'
+          + '<style>@page{size:' + pageSize + ';margin:0}html,body{margin:0;padding:0;background:#fff;font-family:sans-serif}'
           + '.banner{position:sticky;top:0;background:#2563eb;color:#fff;padding:11px 14px;font-size:13px;'
           + 'z-index:99;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}'
           + '.banner b{font-weight:700}.banner button{background:#fff;color:#2563eb;border:none;padding:7px 14px;'
           + 'border-radius:6px;font-weight:600;cursor:pointer;font-size:13px;font-family:inherit}'
-          + 'img{display:block;width:100%;page-break-after:always;margin:0 auto}'
-          + 'img:last-child{page-break-after:auto}@media print{.banner{display:none}html,body{margin:0}}'
+          + '.sheet{box-sizing:border-box;text-align:center;overflow:hidden;break-after:page;page-break-after:always;'
+          + 'break-inside:avoid;page-break-inside:avoid}'
+          + '.sheet img{' + imgBox + ';width:auto;height:auto;display:block;margin:0 auto}'
+          + '.sheet:last-child{break-after:auto;page-break-after:auto}'
+          + '@media print{.banner{display:none}html,body{margin:0;padding:0}}'
           + '</style></head><body>'
           + '<div class="banner"><span>📌 在打印对话框里，把「<b>目的地</b>」选为「<b>另存为 PDF</b>」</span>'
           + '<button onclick="window.print()">立即打印 / 另存</button></div>'
-          + '<div id="pages"></div></body></html>'
+          + '<div id="pages">' + sheetsHtml + '</div></body></html>'
         );
         w.document.close();
-        const pagesEl = w.document.getElementById('pages');
-        images.forEach((src) => {
-          const img = w.document.createElement('img');
-          img.src = src;
-          pagesEl.appendChild(img);
-        });
         w.focus();
-        setTimeout(() => { try { w.print(); } catch (e) {} }, 700);
+        const imgs = [...w.document.querySelectorAll('.sheet img')];
+        try { await Promise.all(imgs.map((im) => im.decode())); } catch (e) {}
+        setTimeout(() => { try { w.print(); } catch (e) {} }, 500);
         sayFn('已打开打印窗口，请选择「另存为 PDF」', false, true);
       },
       async copyData(bytes, sayFn) {
@@ -2212,7 +2238,7 @@
         + '</div>'
         + '<button class="btn big green" id="' + prefix + 'SaveBtn" type="button">💾 另存为 PDF 文件</button>'
         + '<div class="btn-row" style="margin-top:8px">'
-        +   '<button class="btn amber" id="' + prefix + 'PrintBtn" type="button">🖨 打印 / 存为 PDF</button>'
+        +   '<button class="btn amber" id="' + prefix + 'PrintBtn" type="button">🖨 打开 / 打印 PDF</button>'
         +   '<button class="btn purple" id="' + prefix + 'CopyBtn" type="button">📋 复制 PDF 数据</button>'
         + '</div>'
         + '<div class="btn-row" style="margin-top:6px">'
@@ -2263,10 +2289,24 @@
       });
 
       printBtn.addEventListener('click', async function () {
-        if (!state.previewDoc) { sayFn('请先生成 PDF', true); return; }
+        if (!state.resultUrl && !state.previewDoc) { sayFn('请先生成 PDF', true); return; }
         if (state.dirty && confirmDirty && !confirm('设置已修改，当前是旧版本。\n仍要打印吗？')) return;
         this.disabled = true;
-        try { await sharedSave.printAsPdf(state.previewDoc, state.resultFilename, sayFn); }
+        try {
+          /* 优先打开干净的真实 PDF（内置查看器），绕开 about:blank 图片弹窗在部分 Chrome 上打印预览转圈的问题 */
+          if (state.resultUrl) {
+            let w = null;
+            try { w = window.open(state.resultUrl, '_blank'); } catch (e) { w = null; }
+            if (w && !w.closed) { sayFn('已在新标签打开 PDF，用查看器工具栏的下载/打印按钮即可。', false, true); return; }
+            const a = document.createElement('a');
+            a.href = state.resultUrl; a.target = '_blank'; a.rel = 'noopener'; a.style.display = 'none';
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { try { document.body.removeChild(a); } catch (_) {} }, 2000);
+            sayFn('已尝试打开 PDF；如未显示，请用「💾 另存为 PDF 文件」后用阅读器打开。', false, true);
+            return;
+          }
+          await sharedSave.printAsPdf(state.previewDoc, state.resultFilename, sayFn);
+        }
         catch (err) { sayFn('打印准备失败：' + (err && err.message ? err.message : err), true); }
         finally { this.disabled = false; }
       });
